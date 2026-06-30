@@ -1,0 +1,20 @@
+{
+  "dataset": "Norman2019_allgenes",
+  "n_perturbations": 236,
+  "n_genes": 33694,
+  "gene_set": "all",
+  "max_rank": 236,
+  "rank_50": 3,
+  "rank_90": 59,
+  "rank_95": 106,
+  "rank_99": 190,
+  "variance_in_first_6_pcs_pct": 65.04,
+  "participation_ratio": 7.58,
+  "shannon_effective_rank": 24.4,
+  "gavish_donoho_rank": 67,
+  "cv_optimal_rank": null,
+  "centered": true,
+  "normalized": true,
+  "min_cells": 20,
+  "perturbation_key": "perturbation"
+}

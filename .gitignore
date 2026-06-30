@@ -1,0 +1,11 @@
+# data files (downloaded, large)
+data/
+*.h5ad
+
+# python
+.venv/
+__pycache__/
+*.pyc
+
+# os
+.DS_Store

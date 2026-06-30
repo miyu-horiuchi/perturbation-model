@@ -390,7 +390,9 @@ def main():
     bicv = None
     if not args.no_cv:
         log("running cross-validation (optimal rank for generalization) ...")
-        ranks = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 50]
+        ranks = [1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 50,
+                 70, 100, 150, 200]
+        ranks = [r for r in ranks if r <= min(M.shape) - 2]
         bicv = cv_optimal_rank(M, ranks)
 
     log("=" * 70)

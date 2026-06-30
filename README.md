@@ -52,20 +52,18 @@ these few ranks contain.**
 
 ---
 
-## Dataset
+## Datasets
 
-**Norman & Weissman 2019** (Perturb-seq, K562), the dataset behind the "236
-knockouts" number. Downloaded from the [scPerturb](https://www.nature.com/articles/s41592-023-02144-y)
-Zenodo record (`7041849`).
+Both downloaded from the [scPerturb](https://www.nature.com/articles/s41592-023-02144-y)
+Zenodo record (`7041849`); raw counts → `normalize_total(1e4)` → `log1p`.
 
-- 111,445 cells × 33,694 genes
-- **237 perturbation conditions = 236 perturbations + 1 control** ✅ (matches the claim exactly)
-- raw counts → `normalize_total(1e4)` → `log1p` (standard scRNA-seq preprocessing)
+| dataset | modality | cells | genes | perturbations | role |
+|---|---|---|---|---|---|
+| **Norman & Weissman 2019** | CRISPR *activation* | 111,445 | 33,694 | **236** + control | matches the "236 knockouts" number exactly |
+| **Replogle & Weissman 2022 (K562 essential)** | CRISPR *interference* (true loss-of-function knockdowns) | 310,385 | 8,563 | **2,057** + control | large, diverse essential-gene screen |
 
-> Note: Norman 2019 is technically CRISPR *activation*; the conclusion is the
-> same for CRISPR *interference* knockdowns (see the Replogle 2022 results
-> below). The low-rank structure is a property of transcriptional responses in
-> general, not of one perturbation modality.
+Two complementary screens: a small, focused one and a large, diverse one,
+covering both directions of perturbation (activation and knockdown).
 
 ---
 
@@ -119,6 +117,64 @@ of the noise floor you decide to count.
 
 ---
 
+## Results — Replogle & Weissman 2022 (2,021 CRISPRi knockdowns)
+
+Same analysis on a much larger, more diverse screen (true loss-of-function).
+Effect matrix `2,021 perturbations × 8,563 genes`.
+
+| measurement | all 8,563 genes | top-2,000 responsive genes |
+|---|---|---|
+| variance in **first 6 PCs** | 39% | 49% |
+| rank for 50% variance | 22 | 7 |
+| rank for 95% variance | 1,259 | 750 |
+| **participation ratio (effective rank)** | **24.8** | **15.4** |
+| Gavish–Donoho denoising rank | 251 | 138 |
+| **CV-optimal rank for generalization** | — | **50** |
+
+![Replogle 2022 spectral analysis](results/ReplogleK562_de2000_spectral.png)
+
+The effective rank is **~15–25**, not 6 — *higher* than Norman, but still a
+**tiny fraction (~0.3–1%) of the 2,021 possible dimensions** and of the 8,563
+genes. The cross-validation curve (panel d) is now a clean U: held-out error
+bottoms out at rank ~50 and *rises* beyond it (extra capacity = fitting noise =
+worse generalization). The "GPT-4 predicting coin flips" point holds; the coin
+just has a few more sides than in the smaller screen.
+
+---
+
+## Why Norman is "6-dimensional" and Replogle is "~20-dimensional"
+
+The intrinsic dimensionality **grows with the diversity of the screen**, but
+very slowly, and always stays a tiny fraction of the maximum. Subsampling
+random subsets of perturbations and recomputing the effective rank:
+
+![effective rank vs screen size](results/ReplogleK562_rank_vs_n.png)
+
+- **Norman** (236 correlated regulators / genetic-interaction pairs) sits at
+  **~6** and stays there even when subsampled — it really is ~6-dimensional.
+- **Replogle** climbs from ~10 (50 perturbations) and saturates around
+  **~15–25** as you add more diverse essential genes.
+- In **both**, the effective rank is **~1–3% of the maximum possible rank**.
+
+So "6" is the number for a small, focused screen; broader screens land at a few
+dozen. The unifying fact — and the actual point of the original claim — is that
+perturbation effects live on a **drastically lower-dimensional manifold than the
+gene count or model size**, no matter the screen.
+
+---
+
+## Bottom line across both datasets
+
+| | Norman 2019 (236 perts, CRISPRa) | Replogle 2022 (2,021 perts, CRISPRi) |
+|---|---|---|
+| genes measured | 33,694 | 8,563 |
+| **effective rank** | **~6–8** | **~15–25** |
+| effective rank as % of max | ~3% | ~1% |
+| CV-optimal generalization rank | ~10–30 (elbow ≈ 6) | ~50 |
+| "needs a billion params"? | no | no |
+
+---
+
 ## Reproduce it
 
 ```bash
@@ -137,6 +193,17 @@ python src/spectral_perturbation.py \
 python src/spectral_perturbation.py \
     --data data/NormanWeissman2019_filtered.h5ad \
     --name Norman2019_allgenes --gene-set all --no-cv
+
+# larger CRISPRi knockdown screen (Replogle 2022, ~1.5 GB)
+python src/download_data.py replogle_k562
+python src/spectral_perturbation.py \
+    --data data/ReplogleWeissman2022_K562_essential.h5ad \
+    --name ReplogleK562 --gene-set de --n-genes 2000
+
+# how effective rank scales with the number of perturbations
+python src/rank_vs_nperts.py \
+    --data data/ReplogleWeissman2022_K562_essential.h5ad \
+    --name ReplogleK562 --n-genes 2000
 ```
 
 Outputs land in `results/`: a 4-panel figure, a per-component variance table

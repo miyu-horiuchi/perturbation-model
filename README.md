@@ -1,238 +1,204 @@
-# perturbation-model — how low-rank is single-cell perturbation data?
+# perturbation-model -- spectral rank of single-cell perturbation screens
 
-> "6 principal components explain ~95% of all variance in perturbation effects
-> across 236 gene knockouts. So why are people building billion-parameter
-> foundation models for this? It's like training GPT-4 to predict coin flips."
+This repo recreates and extends the experiment behind the claim:
 
-This repo **recreates that experiment** from scratch on real, open-source
-perturbation data and measures the intrinsic dimensionality of perturbation
-effects three different ways.
+> "Perturbation data is basically ~6-dimensional; why train billion-parameter
+> single-cell models on it? It's like training GPT-4 to predict coin flips."
 
-**TL;DR — the claim is qualitatively right.** The matrix of perturbation
-effects is *extraordinarily* low-rank: its **effective rank is ≈ 6**, a tiny
-handful of components carry the bulk of the signal, and the rank that is useful
-for *generalization* stays in the single-to-low-double digits — against
-**33,694 measured genes** and model parameter counts of \(10^8\)–\(10^9\). The
-precise figure "6 PCs = 95% of variance" is sensitive to preprocessing (the
-95% threshold is reached only after a long, flat noise tail), but every
-principled measure of dimensionality lands in the same place: **single digits.**
+## TL;DR
 
----
+**For Norman & Weissman 2019 (the 236-perturbation screen), yes: the effective
+rank is ~6.** The perturbation-effect matrix has participation-ratio effective
+rank **6.3** on the top 2,000 responsive genes, and the first 6 PCs explain
+**71%** of the variance.
 
-## The idea (this is a property of the *data*, not a model)
+But after running the same spectral analysis across **8 open perturbation
+screens**, the better paper-level statement is more nuanced and stronger:
 
-There is no training here and **nothing to overfit**. We take a perturbation
-dataset, build the matrix of average transcriptional responses, and
-eigendecompose it. The "rank" is just how many dimensions that matrix actually
-occupies.
+> **Effective rank is a measurable complexity statistic of a perturbation
+> screen. Some screens are genuinely ~3-7 dimensional; broader immune or CRISPRi
+> screens can be ~35-90 dimensional. Either way, the useful dimensionality is
+> far smaller than gene count or foundation-model parameter count, and it
+> predicts when rank-6 / linear baselines are enough.**
 
-1. **Effect matrix.** For each perturbation \(p\), take all cells carrying it,
-   average their (normalized, log) expression, and subtract the control
-   (non-targeting) average. Row \(p\) of \(M\) is the *transcriptional effect*
-   of perturbation \(p\). \(M\) is `(n_perturbations × n_genes)`.
-2. **SVD / PCA** of \(M\). The singular values tell you how the variance of the
-   effects is distributed across orthogonal directions ("gradient-space"
-   dimensions, not phenotypes).
-3. **Count the ranks** you actually need.
-
-By the **Eckart–Young–Mirsky theorem**, the truncated SVD is the *best possible*
-rank-\(k\) approximation of \(M\) in Frobenius/spectral norm. So the low-rank
-reconstruction error below is a hard information-theoretic ceiling: **no model,
-of any size, can extract more linear structure from this effect matrix than
-these few ranks contain.**
-
-### Three measurements
-
-| # | What | Question it answers |
-|---|------|---------------------|
-| (a) | **Scree + cumulative variance** | How many PCs to reach 50/90/95/99% of variance? |
-| (b) | **Effective rank** — participation ratio \((\sum s_i^2)^2/\sum s_i^4\) and Shannon rank \(e^{-\sum p_i\log p_i}\) | "How many dimensions are *really* in use?" (robust to the noise tail) |
-| (c) | **Gavish–Donoho** optimal singular-value hard threshold | Denoising rank: how many singular values are signal vs. noise? |
-| (d) | **Cross-validated optimal rank** (held-out entry imputation) | The rank that best *generalizes* to unseen (perturbation, gene) responses |
+That is the publishable angle: not "all perturbation data has rank 6", but
+**"perturbation benchmark difficulty is governed by intrinsic spectral rank."**
 
 ---
 
-## Datasets
+## What the code does
 
-Both downloaded from the [scPerturb](https://www.nature.com/articles/s41592-023-02144-y)
-Zenodo record (`7041849`); raw counts → `normalize_total(1e4)` → `log1p`.
+For a scPerturb-style `.h5ad` dataset:
 
-| dataset | modality | cells | genes | perturbations | role |
-|---|---|---|---|---|---|
-| **Norman & Weissman 2019** | CRISPR *activation* | 111,445 | 33,694 | **236** + control | matches the "236 knockouts" number exactly |
-| **Replogle & Weissman 2022 (K562 essential)** | CRISPR *interference* (true loss-of-function knockdowns) | 310,385 | 8,563 | **2,057** + control | large, diverse essential-gene screen |
+1. Normalize counts (`normalize_total(1e4)` + `log1p`).
+2. Build a pseudobulk perturbation-effect matrix `M`:
+   `row = mean(expression | perturbation) - mean(expression | control)`.
+3. Run SVD / PCA on `M`.
+4. Report:
+   - cumulative variance and scree plot,
+   - Eckart-Young optimal low-rank reconstruction error,
+   - participation-ratio effective rank,
+   - Shannon effective rank,
+   - Gavish-Donoho denoising rank,
+   - cross-validated / oracle low-rank generalization curves.
 
-Two complementary screens: a small, focused one and a large, diverse one,
-covering both directions of perturbation (activation and knockdown).
+This is a property of the data, not a training procedure. There is no model to
+overfit in the spectral-rank experiment.
 
 ---
 
-## Results — Norman & Weissman 2019 (236 perturbations)
+## Main result 1: Norman 2019 really is ~6 effective ranks
 
-Effect matrix `236 perturbations × 33,694 genes` (max possible rank = 236).
+Norman & Weissman 2019 has **236 perturbations + control**, matching the
+original claim. On its top 2,000 responsive genes:
 
-| measurement | all 33,694 genes | top-2,000 responsive genes |
-|---|---|---|
-| variance in **first 6 PCs** | **65%** | **71%** |
-| rank for 50% variance | 3 | 2 |
-| rank for 90% variance | 59 | 35 |
-| rank for 95% variance | 106 | 67 |
-| **participation ratio (effective rank)** | **7.6** | **6.3** |
-| Shannon effective rank | 24.4 | 17.4 |
-| Gavish–Donoho denoising rank | 67 | 65 |
-| **CV-optimal rank for generalization** | ~12 | ~10–30 (flat plateau, elbow ≈ 6–8) |
+| metric | value |
+|---|---:|
+| effect matrix | 236 perturbations x 2,000 genes |
+| participation-ratio effective rank | **6.28** |
+| first 6 PCs variance | **71.1%** |
+| rank for 50% variance | 2 |
+| rank for 90% variance | 35 |
+| rank for 95% variance | 67 |
+| rank-6 oracle held-out R2 | **0.792** |
+| full tested low-rank oracle R2 | 0.931 |
 
 ![Norman 2019 spectral analysis](results/Norman2019_de2000_spectral.png)
 
-### How to read this
-
-- **The effective rank is ~6.** Of the 236 possible dimensions, the
-  perturbation effects behave like a **~6-dimensional** object. This is the
-  single most robust number and it matches the claim's "6 dimensions."
-- **Variance is dominated by a few components.** The first 2–3 PCs already
-  explain 50% of all variance; the scree plot (panel a) has a sharp elbow by
-  ~PC 6. Beyond that you are mostly accumulating a long tail of near-noise
-  directions spread across tens of thousands of genes — which is exactly why
-  the *95%* threshold drifts to a large rank even though the *signal* is tiny.
-- **Generalization saturates almost immediately** (panel d). Held-out
-  prediction error collapses by rank ~6–8 and then sits on a flat plateau;
-  adding more ranks buys essentially nothing and eventually overfits noise.
-
-### Honest caveat about "6 PCs = 95%"
-
-We could **not** reproduce *literally* "95% of variance in exactly 6 PCs" on
-Norman 2019 with standard preprocessing — reaching 95% of *total* variance
-takes more components because thousands of weakly-responding genes contribute a
-long, flat noise tail. What is robustly true, and arguably the intended point:
-
-- the **effective / participation rank ≈ 6**,
-- **50%** of variance lives in **2–3** PCs and the first 6 PCs capture **65–87%**
-  depending on the gene set,
-- the **generalization-useful rank is single-to-low-double digits.**
-
-All three say the same thing the claim does: **this data does not need a
-billion-parameter model.** A rank-6 linear model already captures the dominant
-biology; the headline number you get for "X% variance" just depends on how much
-of the noise floor you decide to count.
+Important caveat: I do **not** reproduce the literal phrase "6 PCs explain 95%
+of total variance" under standard preprocessing. The 95% threshold is higher
+because thousands of weakly responding genes form a long flat noise tail. The
+robust statement is **~6 effective dimensions**, not "exactly 6 PCs = exactly
+95%."
 
 ---
 
-## Results — Replogle & Weissman 2022 (2,021 CRISPRi knockdowns)
+## Main result 2: cross-dataset spectral scaling law
 
-Same analysis on a much larger, more diverse screen (true loss-of-function).
-Effect matrix `2,021 perturbations × 8,563 genes`.
+I ran the same analysis on 8 open perturbation datasets (CRISPRa, CRISPRi,
+CRISPR-KO), using the top 2,000 responsive genes for each screen.
 
-| measurement | all 8,563 genes | top-2,000 responsive genes |
-|---|---|---|
-| variance in **first 6 PCs** | 39% | 49% |
-| rank for 50% variance | 22 | 7 |
-| rank for 95% variance | 1,259 | 750 |
-| **participation ratio (effective rank)** | **24.8** | **15.4** |
-| Gavish–Donoho denoising rank | 251 | 138 |
-| **CV-optimal rank for generalization** | — | **50** |
+![cross-dataset scaling law](results/scaling_law.png)
 
-![Replogle 2022 spectral analysis](results/ReplogleK562_de2000_spectral.png)
+| dataset | modality | perturbations | effective rank | first 6 PCs variance | effective rank / max |
+|---|---|---:|---:|---:|---:|
+| Papalexi 2021 | CRISPR-KO | 91 | **3.38** | 77.8% | 3.7% |
+| Norman 2019 | CRISPRa | 236 | **6.28** | 71.1% | 2.7% |
+| Replogle RPE1 | CRISPRi | 2,204 | **6.69** | 59.8% | 0.3% |
+| Tian 2021 CRISPRa | CRISPRa | 100 | **6.94** | 57.0% | 6.9% |
+| Shifrut 2018 | CRISPR-KO | 39 | **10.76** | 50.3% | 27.6% |
+| Replogle K562 | CRISPRi | 2,021 | **15.44** | 49.5% | 0.8% |
+| Tian 2021 CRISPRi | CRISPRi | 184 | **35.20** | 29.2% | 19.1% |
+| Dixit 2016 | CRISPR-KO | 301 | **92.05** | 18.5% | 30.6% |
 
-The effective rank is **~15–25**, not 6 — *higher* than Norman, but still a
-**tiny fraction (~0.3–1%) of the 2,021 possible dimensions** and of the 8,563
-genes. The cross-validation curve (panel d) is now a clean U: held-out error
-bottoms out at rank ~50 and *rises* beyond it (extra capacity = fitting noise =
-worse generalization). The "GPT-4 predicting coin flips" point holds; the coin
-just has a few more sides than in the smaller screen.
+Takeaways:
 
----
+- The "rank 6" observation is **true for Norman** and several other screens.
+- It is **not universal**. Dixit and Tian CRISPRi have much richer spectra.
+- Large screens can still be very low-rank: Replogle RPE1 has 2,204
+  perturbations but effective rank only **6.69**.
+- Effective rank is therefore not just a function of sample size; it captures
+  screen biology, perturbation diversity, cell state, and assay noise.
 
-## Why Norman is "6-dimensional" and Replogle is "~20-dimensional"
-
-The intrinsic dimensionality **grows with the diversity of the screen**, but
-very slowly, and always stays a tiny fraction of the maximum. Subsampling
-random subsets of perturbations and recomputing the effective rank:
-
-![effective rank vs screen size](results/ReplogleK562_rank_vs_n.png)
-
-- **Norman** (236 correlated regulators / genetic-interaction pairs) sits at
-  **~6** and stays there even when subsampled — it really is ~6-dimensional.
-- **Replogle** climbs from ~10 (50 perturbations) and saturates around
-  **~15–25** as you add more diverse essential genes.
-- In **both**, the effective rank is **~1–3% of the maximum possible rank**.
-
-So "6" is the number for a small, focused screen; broader screens land at a few
-dozen. The unifying fact — and the actual point of the original claim — is that
-perturbation effects live on a **drastically lower-dimensional manifold than the
-gene count or model size**, no matter the screen.
+This is the key paper hook: **spectral rank is a benchmark-difficulty statistic.**
 
 ---
 
-## Bottom line across both datasets
+## Main result 3: low-rank capacity explains baseline strength
 
-| | Norman 2019 (236 perts, CRISPRa) | Replogle 2022 (2,021 perts, CRISPRi) |
-|---|---|---|
-| genes measured | 33,694 | 8,563 |
-| **effective rank** | **~6–8** | **~15–25** |
-| effective rank as % of max | ~3% | ~1% |
-| CV-optimal generalization rank | ~10–30 (elbow ≈ 6) | ~50 |
-| "needs a billion params"? | no | no |
+I also evaluated held-out perturbation prediction with:
+
+- **mean baseline**: predict the average training perturbation effect;
+- **rank-r oracle ceiling**: project the held-out effect onto the top-r training
+  PCA subspace. This is not a deployable predictor because it uses the held-out
+  vector to get coefficients; it is an upper bound on what an r-dimensional
+  representation can reconstruct.
+
+![baseline evaluation](results/baseline_eval.png)
+
+| dataset | mean baseline R2 | rank-6 oracle R2 | full tested low-rank oracle R2 | useful rank (95% of low-rank gain) |
+|---|---:|---:|---:|---:|
+| Shifrut 2018 | 0.929 | 0.948 | 0.950 | 20 |
+| Papalexi 2021 | 0.080 | 0.705 | 0.790 | 15 |
+| Norman 2019 | 0.357 | **0.792** | 0.931 | 50 |
+| Replogle RPE1 | 0.322 | **0.724** | 0.873 | 80 |
+| Replogle K562 | 0.093 | 0.534 | 0.744 | 80 |
+| Tian 2021 CRISPRa | 0.278 | 0.575 | 0.627 | 50 |
+| Tian 2021 CRISPRi | 0.227 | 0.358 | 0.418 | 120 |
+| Dixit 2016 | 0.386 | 0.472 | 0.541 | 200 |
+
+Interpretation:
+
+- On low-rank screens, a rank-6 representation captures a large fraction of all
+  reconstructable signal.
+- On high-rank screens, rank 6 is not enough; you need tens to hundreds of
+  dimensions.
+- That means "foundation models are overkill" is true for many perturbation
+  benchmarks, but the precise capacity needed should be predicted from the
+  screen spectrum, not asserted universally.
 
 ---
 
-## Reproduce it
+## Paper framing
+
+A plausible paper / preprint thesis:
+
+> **Intrinsic spectral rank predicts perturbation-response benchmark difficulty
+> and explains why simple baselines often match large single-cell foundation
+> models.**
+
+What is already shown here:
+
+1. Reproduces the Norman ~6-effective-rank observation.
+2. Extends it to 8 open perturbation screens.
+3. Shows that rank is dataset-specific: ~3-7 for some screens, ~35-90 for
+   broader/harder screens.
+4. Shows rank-6 / low-rank oracle curves line up with where simple baselines
+   should or should not work.
+
+What would make this stronger before submission:
+
+- Add Arc / Virtual Cell Challenge data if accessible.
+- Add real deployable predictors: mean baseline, ridge regression, reduced-rank
+  regression, and compare against published foundation-model scores.
+- Add more scPerturb datasets where memory permits (Frangieh RNA was downloaded
+  and valid but exceeded the 15 GB RAM limit in this cloud environment).
+- Formalize a "capacity needed = function(effective rank)" benchmark rule.
+
+---
+
+## Reproduce
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-# 1. download a dataset (Norman 2019, ~700 MB)
+# Download datasets from the scPerturb Zenodo record.
 python src/download_data.py norman
+python src/download_data.py replogle_k562
+python src/download_data.py replogle_rpe1
+python src/download_data.py dixit
+python src/download_data.py papalexi
+python src/download_data.py shifrut
+python src/download_data.py tian_crispra
+python src/download_data.py tian_crispri
 
-# 2. run the spectral analysis
+# Single-dataset spectral analysis.
 python src/spectral_perturbation.py \
     --data data/NormanWeissman2019_filtered.h5ad \
     --name Norman2019 --gene-set de --n-genes 2000
 
-# unbiased variant on all genes (no gene selection)
-python src/spectral_perturbation.py \
-    --data data/NormanWeissman2019_filtered.h5ad \
-    --name Norman2019_allgenes --gene-set all --no-cv
+# Cross-dataset spectral scaling law.
+python src/scaling_law.py --data-dir analysis_data --outdir results --n-genes 2000
 
-# larger CRISPRi knockdown screen (Replogle 2022, ~1.5 GB)
-python src/download_data.py replogle_k562
-python src/spectral_perturbation.py \
-    --data data/ReplogleWeissman2022_K562_essential.h5ad \
-    --name ReplogleK562 --gene-set de --n-genes 2000
-
-# how effective rank scales with the number of perturbations
-python src/rank_vs_nperts.py \
-    --data data/ReplogleWeissman2022_K562_essential.h5ad \
-    --name ReplogleK562 --n-genes 2000
+# Baseline / low-rank oracle evaluation.
+python src/baseline_eval.py --data-dir analysis_data --outdir results --n-genes 2000
 ```
 
-Outputs land in `results/`: a 4-panel figure, a per-component variance table
-(`*_components.csv`), the cross-validation curve (`*_cv.csv`), and a summary
-(`*_summary.json`).
+Outputs:
 
-The pipeline auto-detects the perturbation column and control label, so it runs
-on any [scPerturb](https://zenodo.org/records/7041849)-formatted `.h5ad`
-(Replogle, Adamson, Dixit, Frangieh, …) — see `src/download_data.py`.
+- `results/scaling_law.csv`, `results/scaling_law.png`
+- `results/baseline_eval.csv`, `results/baseline_eval.png`
+- per-dataset spectral figures and component tables in `results/`
 
-### Key flags
-
-| flag | meaning |
-|---|---|
-| `--gene-set {de,all}` | `de` = top-N most responsive genes (default), `all` = every gene |
-| `--n-genes N` | N for the `de` gene set (default 2000) |
-| `--min-cells K` | drop perturbations with < K cells (default 20) |
-| `--no-center` | skip mean-centering the effect matrix before SVD |
-| `--no-cv` | skip the (slower) cross-validation panel |
-
----
-
-## Why this matters
-
-If the *information content* of a perturbation screen is ~6-dimensional, then a
-model with \(10^9\) parameters is not "learning biology" from it — there isn't
-\(10^9\) parameters' worth of biology in the labels to learn. This is the
-quantitative version of the "GPT-4 predicting coin flips" quip, and it is why
-simple baselines (predict the mean / control, or a low-rank linear regressor)
-are repeatedly competitive with — and often beat — large single-cell foundation
-models on perturbation-response prediction. **The bottleneck is the data /
-label dimensionality, not model capacity.**
+Large `.h5ad` files and `analysis_data/` symlinks are git-ignored.

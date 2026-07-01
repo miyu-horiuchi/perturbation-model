@@ -1,5 +1,6 @@
 # data files (downloaded, large)
 data/
+analysis_data/
 *.h5ad
 
 # python

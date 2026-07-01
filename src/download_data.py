@@ -5,6 +5,11 @@ Usage:
     python src/download_data.py replogle_k562    # Replogle 2022 K562 essential (CRISPRi)
     python src/download_data.py replogle_rpe1    # Replogle 2022 RPE1 (CRISPRi)
     python src/download_data.py replogle_gwps    # Replogle 2022 genome-wide (largest, 8.8 GB)
+    python src/download_data.py dixit            # Dixit & Regev 2016
+    python src/download_data.py papalexi         # Papalexi & Satija 2021 ECCITE-seq RNA
+    python src/download_data.py shifrut          # Shifrut & Marson 2018
+    python src/download_data.py tian_crispri     # Tian & Kampmann 2021 CRISPRi
+    python src/download_data.py tian_crispra     # Tian & Kampmann 2021 CRISPRa
 """
 import os
 import sys
@@ -19,6 +24,10 @@ DATASETS = {
     "adamson":       "AdamsonWeissman2016_GSM2406681_10X010.h5ad",
     "dixit":         "DixitRegev2016.h5ad",
     "frangieh":      "FrangiehIzar2021_RNA.h5ad",
+    "papalexi":      "PapalexiSatija2021_eccite_RNA.h5ad",
+    "shifrut":       "ShifrutMarson2018.h5ad",
+    "tian_crispri":  "TianKampmann2021_CRISPRi.h5ad",
+    "tian_crispra":  "TianKampmann2021_CRISPRa.h5ad",
 }
 
 

@@ -1,0 +1,9 @@
+dataset,modality,file,n_perturbations,n_genes,r2_mean_baseline,r2_rank6_ceiling,r2_ceiling_full,useful_rank_95pct
+Shifrut 2018,CRISPR-KO,ShifrutMarson2018.h5ad,39,2000,0.929,0.948,0.95,20
+Papalexi 2021,CRISPR-KO,PapalexiSatija2021_eccite_RNA.h5ad,91,2000,0.08,0.705,0.79,15
+Tian 2021 (a),CRISPRa,TianKampmann2021_CRISPRa.h5ad,100,2000,0.278,0.575,0.627,50
+Tian 2021 (i),CRISPRi,TianKampmann2021_CRISPRi.h5ad,184,2000,0.227,0.358,0.418,120
+Norman 2019,CRISPRa,NormanWeissman2019_filtered.h5ad,236,2000,0.357,0.792,0.931,50
+Dixit 2016,CRISPR-KO,DixitRegev2016.h5ad,301,2000,0.386,0.472,0.541,200
+Replogle K562,CRISPRi,ReplogleWeissman2022_K562_essential.h5ad,2021,2000,0.093,0.534,0.744,80
+Replogle RPE1,CRISPRi,ReplogleWeissman2022_rpe1.h5ad,2204,2000,0.322,0.724,0.873,80

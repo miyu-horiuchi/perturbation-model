@@ -1,0 +1,20 @@
+{
+  "dataset": "ReplogleK562_allgenes",
+  "n_perturbations": 2021,
+  "n_genes": 8563,
+  "gene_set": "all",
+  "max_rank": 2021,
+  "rank_50": 22,
+  "rank_90": 901,
+  "rank_95": 1259,
+  "rank_99": 1763,
+  "variance_in_first_6_pcs_pct": 39.11,
+  "participation_ratio": 24.84,
+  "shannon_effective_rank": 221.08,
+  "gavish_donoho_rank": 251,
+  "cv_optimal_rank": null,
+  "centered": true,
+  "normalized": true,
+  "min_cells": 20,
+  "perturbation_key": "perturbation"
+}
